@@ -10566,6 +10566,7 @@ bool GSRendererHW::TryGSMemClear(bool no_rt, bool preserve_rt, bool invalidate_r
 
 void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, u32 vert_color)
 {
+	PS4_GS_SPLIT_MEM_WRITE(); // (AI-assisted) perf-test47: a draw writing GS memory
 	GL_INS("HW: ClearGSLocalMemory(): %08X %d,%d => %d,%d @ BP %x BW %u %s", vert_color, r.x, r.y, r.z, r.w, off.bp(),
 		off.bw(), GSUtil::GetPSMName(off.psm()));
 

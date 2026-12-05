@@ -15,6 +15,12 @@ void PS4GSProfile::LogInterval(double seconds)
 		g_perfmon.Get(GSPerfMon::DrawCalls), g_perfmon.Get(GSPerfMon::Readbacks),
 		g_perfmon.Get(GSPerfMon::TextureUploads), g_perfmon.Get(GSPerfMon::TextureCopies),
 		g_perfmon.Get(GSPerfMon::Barriers), g_perfmon.Get(GSPerfMon::RenderPasses));
+	// (AI-assisted) perf-test47: see split_* in GSProfilePS4.h.
+	ProbeLog("GS split: draws=%llu transfers=%llu syncs=%llu draws_per_sync=%.1f draw_mem_writes=%llu interval=%.3f\n",
+		static_cast<unsigned long long>(split_draws), static_cast<unsigned long long>(split_transfers),
+		static_cast<unsigned long long>(split_syncs), split_syncs ? static_cast<double>(split_draws) / split_syncs : 0.0,
+		static_cast<unsigned long long>(split_draw_mem_writes), seconds);
+	split_draws = split_transfers = split_syncs = split_draw_mem_writes = 0;
 	constexpr const char* names[] = {"reuse_fence", "explicit_wait", "fence_counter", "acquire",
 		"submit", "present", "idle", "pipeline", "shader", "hw_draw", "vk_render",
 		"texture_update", "readback", "sw_sprite", "setup_ia", "emulate_blending", "vk_apply_state",

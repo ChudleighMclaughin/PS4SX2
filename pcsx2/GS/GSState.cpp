@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #include "GS/GSState.h"
+#include "ps4/core/GSProfilePS4.h"
 #include "GS/GSDump.h"
 #include "GS/GSGL.h"
 #include "GS/GSPerfMon.h"
@@ -2652,7 +2653,10 @@ void GSState::FlushPrim()
 
 		// (AI-assisted) perf-test21: vm-gs-frameskip drops the draws of every other game frame (GSRenderer::VSync).
 		if (!skip_draw && !g_ps4_gs_skip_draws)
+		{
+			PS4_GS_SPLIT_DRAW(); // (AI-assisted) perf-test47
 			Draw();
+		}
 
 		g_perfmon.Put(GSPerfMon::Draw, 1);
 		g_perfmon.Put(GSPerfMon::Prim, idx_buff.tail / GSUtil::GetVertexCount(PRIM->PRIM));
@@ -2918,6 +2922,7 @@ void GSState::Write(const u8* mem, int len)
 
 	if (m_tr.end == 0)
 	{
+		PS4_GS_SPLIT_TRANSFER(); // (AI-assisted) perf-test47: first chunk of a host-to-GS transfer
 		GSVector4i r;
 
 		r = m_tr.rect;
@@ -3059,6 +3064,7 @@ void GSState::Move()
 
 	if (m_env.TRXDIR.XDIR == 3)
 		return;
+	PS4_GS_SPLIT_TRANSFER(); // (AI-assisted) perf-test47
 
 	int sx = m_env.TRXPOS.SSAX;
 	int sy = m_env.TRXPOS.SSAY;
