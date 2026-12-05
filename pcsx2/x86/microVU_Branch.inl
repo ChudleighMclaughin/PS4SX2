@@ -3,6 +3,11 @@
 
 #pragma once
 
+#if defined(PCSX2_PS4_VM_BOOT)
+#include <cstddef>
+#include <unistd.h> // perf-test47: access() for vm-vu1-jump-inline
+#endif
+
 extern void mVUincCycles(microVU& mVU, int x);
 extern void* mVUcompile(microVU& mVU, u32 startPC, uptr pState);
 __fi int getLastFlagInst(microRegInfo& pState, int* xFlag, int flagType, int isEbit)
@@ -319,6 +324,32 @@ void normJumpCompile(mV, microFlagCycles& mFC, bool isEvilJump)
 			xFastCall((void*)mVUEBit);
 		xJMP(mVU.exitFunct);
 	}
+
+#if defined(PCSX2_PS4_VM_BOOT)
+	// (AI-assisted) perf-test47 (vm-vu1-jump-inline): VU1 JR/JALR test the jump cache in emitted code and jump straight
+	// to a cached block, the same test mVUcompileJIT makes (jc.prog == quick[pc / 8].prog); only a miss calls it.
+	// Registers are already flushed, and xmmPQ is untouched on a hit, so the restore below is not needed there.
+	static const bool s_jump_inline = access("/data/PS4SX2/vm-vu1-jump-inline", F_OK) == 0;
+	if (s_jump_inline && mVU.index && doJumpCaching && !doJumpAsSameProgram)
+	{
+		static_assert(sizeof(microJumpCache) == 16 && sizeof(microProgramQuick) == 16);
+		static_assert(offsetof(microJumpCache, x86ptrStart) == 8 && offsetof(microProgramQuick, prog) == 8);
+		xMOV(eax, arg1regd);
+		xMOV(ptr32[&mVU.regs().start_pc], eax);
+		xAND(eax, mVU.microMemSize - 8);
+		xADD(eax, eax); // pc / 8 * 16
+		xLoadFarAddr(r10, mVUpBlock->jumpCache);
+		xMOV(r11, ptr64[r10 + rax]); // jc.prog
+		xTEST(r11, r11);
+		xForwardJZ8 miss_empty;
+		xLoadFarAddr(rcx, &mVU.prog.quick[0]);
+		xCMP(r11, ptr64[rcx + rax + 8]); // quick[pc / 8].prog
+		xForwardJNE8 miss_stale;
+		xJMP(ptrNative[r10 + rax + 8]); // jc.x86ptrStart
+		miss_empty.SetTarget();
+		miss_stale.SetTarget();
+	}
+#endif
 
 	if (!mVU.index)
 		xFastCall((void*)(void (*)())mVUcompileJIT<0>, arg1reg, arg2reg); //(u32 startPC, uptr pState)
